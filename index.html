@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca de libros PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Newsreader:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef0ec;
+    --bg-grad: radial-gradient(circle at 12% 0%, rgba(15, 107, 99, 0.08), transparent 42%);
+    --surface: #ffffff;
+    --ink: #18222b;
+    --muted: #5d6b75;
+    --line: #d5dad4;
+    --accent: #0f6b63;
+    --accent-ink: #ffffff;
+    --danger: #a63a3a;
+    --head: "Bricolage Grotesque", system-ui, sans-serif;
+    --serif: "Newsreader", Georgia, serif;
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10161b;
+      --bg-grad: radial-gradient(circle at 15% 0%, rgba(79, 193, 180, 0.11), transparent 45%);
+      --surface: #182128;
+      --ink: #e7ecef;
+      --muted: #93a1ab;
+      --line: #2a3742;
+      --accent: #4fc1b4;
+      --accent-ink: #091816;
+      --danger: #e07b7b;
+      color-scheme: dark;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg);
+    background-image: var(--bg-grad);
+    color: var(--ink);
+    font-family: var(--head);
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Pantalla de Login */
+  .login-screen {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+  }
+
+  .login-card {
+    width: min(440px, 100%);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 32px 28px;
+    box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.35);
+    display: grid;
+    gap: 16px;
+  }
+
+  .login-card h1 {
+    font-size: 2rem;
+    margin: 4px 0 0;
+  }
+
+  .login-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: var(--bg);
+    padding: 6px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+  }
+
+  .tab-btn {
+    background: transparent;
+    color: var(--muted);
+    padding: 10px 14px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .login-form {
+    display: grid;
+    gap: 12px;
+  }
+
+  .login-form input {
+    width: 100%;
+    font: inherit;
+    padding: 13px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  .login-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  /* Header Principal */
+  header {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 34px 20px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .brand-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    padding: 4px 11px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.1rem, 5vw, 3.3rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1;
+  }
+
+  .stats-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .pill-stat {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+  }
+
+  .pill-user {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  button,
+  a.btn,
+  select {
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    border: 0;
+    border-radius: 999px;
+    padding: 11px 20px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: transform 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+  }
+
+  button:hover,
+  a.btn:hover {
+    transform: translateY(-1px);
+  }
+
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+    transform: none;
+  }
+
+  button.quiet,
+  a.btn.quiet,
+  select.quiet {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    font-weight: 600;
+  }
+
+  button.quiet:hover,
+  a.btn.quiet:hover,
+  select.quiet:hover {
+    border-color: var(--accent);
+  }
+
+  .toolbar {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 20px 10px;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 10px;
+    align-items: center;
+  }
+
+  @media (max-width: 720px) {
+    .toolbar {
+      grid-template-columns: 1fr 1fr;
+    }
+    .toolbar .search-wrap {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .search-wrap input {
+    width: 100%;
+    font: inherit;
+    font-size: 1.05rem;
+    padding: 14px 20px;
+    border-radius: 999px;
+    border: 2px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .search-wrap input:focus {
+    border-color: var(--accent);
+    outline: none;
+  }
+
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 16px 20px 72px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 28px 22px;
+  }
+
+  .book {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cover {
+    aspect-ratio: 2 / 3;
+    border-radius: 5px 12px 12px 5px;
+    padding: 16px 16px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    box-shadow:
+      inset 9px 0 0 rgba(0, 0, 0, 0.22),
+      inset 11px 0 0 rgba(255, 255, 255, 0.14),
+      0 12px 24px -10px rgba(0, 0, 0, 0.5);
+  }
+
+  .cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), transparent 55%);
+    pointer-events: none;
+  }
+
+  .cover:hover {
+    transform: translateY(-4px) scale(1.01);
+  }
+
+  .cover-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.78;
+  }
+
+  .cover h2 {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 1.22rem;
+    line-height: 1.18;
+    margin: 8px 0 auto;
+    overflow-wrap: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .cover .by {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 0.94rem;
+    opacity: 0.88;
+    border-top: 1px solid currentColor;
+    padding-top: 8px;
+    overflow-wrap: break-word;
+  }
+
+  .card-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .card-actions button,
+  .card-actions a.btn {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 0.9rem;
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.84rem;
+  }
+
+  .admin-links {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .link-btn {
+    background: none;
+    border: 0;
+    padding: 2px 4px;
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: underline;
+    border-radius: 4px;
+  }
+
+  .link-btn:hover {
+    color: var(--accent);
+    transform: none;
+  }
+
+  .link-btn.del:hover {
+    color: var(--danger);
+  }
+
+  /* Vista lista */
+  .grid.list-view {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .grid.list-view .book {
+    flex-direction: row;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 16px;
+    gap: 16px;
+  }
+
+  .grid.list-view .cover {
+    width: 54px;
+    min-width: 54px;
+    aspect-ratio: 2 / 3;
+    padding: 6px;
+    border-radius: 4px 7px 7px 4px;
+    box-shadow: inset 4px 0 0 rgba(0, 0, 0, 0.25);
+  }
+
+  .grid.list-view .cover-top,
+  .grid.list-view .cover .by {
+    display: none;
+  }
+
+  .grid.list-view .cover h2 {
+    font-size: 0.65rem;
+    margin: 0;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
+
+  .list-info {
+    display: none;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .grid.list-view .list-info {
+    display: block;
+  }
+
+  .list-info strong {
+    display: block;
+    font-size: 1.05rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .list-info span {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .grid.list-view .card-actions {
+    width: auto;
+    grid-template-columns: auto auto;
+  }
+
+  .empty {
+    text-align: center;
+    padding: 72px 16px;
+    color: var(--muted);
+  }
+
+  .empty strong {
+    display: block;
+    color: var(--ink);
+    font-size: 1.3rem;
+    margin-bottom: 6px;
+  }
+
+  dialog {
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 0;
+    background: var(--surface);
+    color: var(--ink);
+    width: min(440px, 92vw);
+  }
+
+  dialog::backdrop {
+    background: rgba(8, 12, 16, 0.72);
+    backdrop-filter: blur(3px);
+  }
+
+  .dlg {
+    padding: 24px;
+    display: grid;
+    gap: 12px;
+  }
+
+  .dlg h3 {
+    margin: 0;
+    font-size: 1.4rem;
+  }
+
+  .dlg input[type="text"],
+  .dlg input[type="password"] {
+    width: 100%;
+    font: inherit;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  .drop {
+    border: 2px dashed var(--line);
+    border-radius: 14px;
+    padding: 26px 14px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+    display: block;
+  }
+
+  .drop.over,
+  .drop:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+
+  .drop input {
+    display: none;
+  }
+
+  .drop b {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+
+  .err {
+    color: var(--danger);
+    min-height: 1.2em;
+    margin: 0;
+    font-size: 0.92rem;
+  }
+
+  /* Visor PDF maximizable */
+  dialog.reader-modal {
+    width: min(1040px, 94vw);
+    height: 88vh;
+    max-width: none;
+    max-height: none;
+    transition: width 0.2s ease, height 0.2s ease, border-radius 0.2s ease;
+  }
+
+  dialog.reader-modal.maximized {
+    width: 100vw;
+    height: 100vh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .reader-box {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  dialog.reader-modal.maximized .reader-box {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .reader-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .reader-title-group {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .reader-title-group h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .reader-title-group small {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .reader-frame {
+    flex: 1;
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #23272b;
+  }
+
+  dialog.reader-modal.maximized .reader-frame {
+    border-radius: 8px;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--ink);
+    color: var(--bg);
+    padding: 12px 20px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    max-width: 90vw;
+    z-index: 99;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast,
+    .cover,
+    button,
+    a.btn,
+    dialog.reader-modal {
+      transition: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- VISTA DE LOGIN -->
+<section id="loginView" class="login-screen">
+  <div class="login-card">
+    <div>
+      <span class="brand-tag">Colección Digital</span>
+      <h1>Biblioteca</h1>
+    </div>
+    <p class="login-note">Elige cómo quieres entrar a la biblioteca:</p>
+
+    <div class="login-tabs" role="tablist">
+      <button type="button" class="tab-btn active" id="tabGuest">Invitado</button>
+      <button type="button" class="tab-btn" id="tabAdmin">Administrador</button>
+    </div>
+
+    <div id="guestPanel" class="login-form">
+      <p class="login-note">Como invitado puedes buscar, leer y descargar todos los libros disponibles.</p>
+      <input type="password" id="guestPassInput" placeholder="Contraseña de invitado" style="display:none">
+      <p class="err" id="guestErr"></p>
+      <button type="button" id="enterGuestBtn">Entrar como invitado</button>
+    </div>
+
+    <div id="adminPanel" class="login-form" style="display:none">
+      <input type="text" id="adminNameInput" placeholder="Tu nombre">
+      <input type="password" id="adminPassInput" placeholder="Contraseña de administrador">
+      <p class="err" id="adminErr"></p>
+      <button type="button" id="enterAdminBtn">Entrar como administrador</button>
+    </div>
+  </div>
+</section>
+
+<!-- VISTA DE BIBLIOTECA -->
+<div id="appView" style="display:none">
+  <header>
+    <div>
+      <span class="brand-tag">Colección Digital</span>
+      <h1>Biblioteca</h1>
+      <div class="stats-row">
+        <span class="pill-stat pill-user" id="userBadge">Invitado</span>
+        <span class="pill-stat" id="count">Cargando...</span>
+        <span class="pill-stat" id="totalSize" style="display:none"></span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button id="openUp" type="button" style="display:none">+ Subir libro</button>
+      <button class="quiet" id="logoutBtn" type="button">Cambiar usuario</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <input type="search" id="q" placeholder="Busca por título o autor..." aria-label="Buscar libros">
+    </div>
+    <select id="sortSelect" class="quiet" aria-label="Ordenar libros">
+      <option value="recent">Más recientes</option>
+      <option value="title">Título (A - Z)</option>
+      <option value="author">Autor (A - Z)</option>
+      <option value="size">Mayor tamaño</option>
+    </select>
+    <button class="quiet" id="viewToggle" type="button">Vista lista</button>
+  </div>
+
+  <main>
+    <div id="list" class="grid"></div>
+  </main>
+</div>
+
+<!-- MODAL SUBIR LIBRO -->
+<dialog id="dlg">
+  <div class="dlg">
+    <h3>Subir un libro</h3>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="application/pdf,.pdf">
+      <span id="dropText">Arrastra un PDF aquí o <b>elige un archivo</b></span>
+    </label>
+    <input type="text" id="title" placeholder="Título del libro">
+    <input type="text" id="author" placeholder="Autor">
+    <p class="err" id="err"></p>
+    <div class="actions">
+      <button class="quiet" id="cancel" type="button">Cancelar</button>
+      <button id="up" type="button">Subir libro</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- MODAL EDITAR LIBRO -->
+<dialog id="editDlg">
+  <div class="dlg">
+    <h3>Editar libro</h3>
+    <input type="text" id="editTitle" placeholder="Título del libro">
+    <input type="text" id="editAuthor" placeholder="Autor">
+    <p class="err" id="editErr"></p>
+    <div class="actions">
+      <button class="quiet" id="editCancel" type="button">Cancelar</button>
+      <button id="editSave" type="button">Guardar cambios</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- MODAL VISOR PDF -->
+<dialog id="readerDlg" class="reader-modal">
+  <div class="reader-box">
+    <div class="reader-top">
+      <div class="reader-title-group">
+        <h3 id="readerTitle">Leyendo libro</h3>
+        <small id="readerAuthor"></small>
+      </div>
+      <div class="header-actions">
+        <button class="quiet" id="maxReader" type="button">Maximizar</button>
+        <a class="btn quiet" id="readerDownload" href="#">Descargar</a>
+        <button id="closeReader" type="button">Cerrar</button>
+      </div>
+    </div>
+    <iframe class="reader-frame" id="readerFrame" title="Visor PDF" allowfullscreen></iframe>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const API = window.API_URL || (location.port === "3000" ? "" : "http://localhost:3000");
+
+const COVERS = [
+  ["#1f4e5f", "#e6f1f4"],
+  ["#7a2e3a", "#f8e9ec"],
+  ["#3d5a3a", "#edf3e9"],
+  ["#c79a1f", "#261d04"],
+  ["#3b3f73", "#eceefb"],
+  ["#d8d2c3", "#27261f"],
+  ["#a4512b", "#fbeee6"]
+];
+
+const fmt = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+const cleanDisplay = (text) => String(text || "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+const pick = (s) => {
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COVERS[h % COVERS.length];
+};
+
+let timer;
+let toastTimer;
+let currentBooks = [];
+let editingBookId = null;
+let isListView = false;
+let isMaximized = false;
+
+function getSession() {
+  try {
+    return JSON.parse(sessionStorage.getItem("biblioteca_session") || "null");
+  } catch {
+    return null;
+  }
+}
+
+function setSession(data) {
+  if (data) {
+    sessionStorage.setItem("biblioteca_session", JSON.stringify(data));
+  } else {
+    sessionStorage.removeItem("biblioteca_session");
+  }
+}
+
+function authHeaders(extra = {}) {
+  const s = getSession();
+  if (!s) return extra;
+  return {
+    ...extra,
+    "x-role": s.role,
+    "x-password": s.password || ""
+  };
+}
+
+function buildBookUrl(id, mode) {
+  const s = getSession();
+  if (!s) return `${API}/api/books/${id}/${mode}`;
+  const params = new URLSearchParams({
+    role: s.role,
+    key: s.password || ""
+  });
+  return `${API}/api/books/${id}/${mode}?${params.toString()}`;
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+}
+
+/* Cambio de pestañas en Login */
+$("tabGuest").onclick = () => {
+  $("tabGuest").classList.add("active");
+  $("tabAdmin").classList.remove("active");
+  $("guestPanel").style.display = "grid";
+  $("adminPanel").style.display = "none";
+  $("guestErr").textContent = "";
+};
+
+$("tabAdmin").onclick = () => {
+  $("tabAdmin").classList.add("active");
+  $("tabGuest").classList.remove("active");
+  $("adminPanel").style.display = "grid";
+  $("guestPanel").style.display = "none";
+  $("adminErr").textContent = "";
+};
+
+async function submitLogin(role) {
+  const payload =
+    role === "admin"
+      ? { role: "admin", name: $("adminNameInput").value, password: $("adminPassInput").value }
+      : { role: "guest", name: "Invitado", password: $("guestPassInput").value };
+
+  const errEl = role === "admin" ? $("adminErr") : $("guestErr");
+  errEl.textContent = "";
+
+  try {
+    const res = await fetch(`${API}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      errEl.textContent = data.error || "No se pudo iniciar sesión.";
+      return;
+    }
+
+    setSession({
+      role: data.role,
+      name: data.name,
+      password: payload.password || ""
+    });
+
+    $("adminPassInput").value = "";
+    $("guestPassInput").value = "";
+    enterApp();
+  } catch {
+    errEl.textContent = "No se pudo conectar con el servidor (¿está encendido npm start?).";
+  }
+}
+
+$("enterGuestBtn").onclick = () => submitLogin("guest");
+$("enterAdminBtn").onclick = () => submitLogin("admin");
+$("guestPassInput").addEventListener("keydown", (e) => { if (e.key === "Enter") submitLogin("guest"); });
+$("adminPassInput").addEventListener("keydown", (e) => { if (e.key === "Enter") submitLogin("admin"); });
+
+$("logoutBtn").onclick = () => {
+  setSession(null);
+  $("appView").style.display = "none";
+  $("loginView").style.display = "grid";
+};
+
+function enterApp() {
+  const s = getSession();
+  if (!s) {
+    $("loginView").style.display = "grid";
+    $("appView").style.display = "none";
+    return;
+  }
+
+  const isAdmin = s.role === "admin";
+  $("loginView").style.display = "none";
+  $("appView").style.display = "block";
+  $("userBadge").textContent = isAdmin ? `Admin: ${s.name}` : "Modo Invitado";
+  $("openUp").style.display = isAdmin ? "inline-flex" : "none";
+  loadBooks();
+}
+
+function renderMessage(titleText, bodyText, btnText, btnAction) {
+  const list = $("list");
+  list.textContent = "";
+  const box = document.createElement("div");
+  box.className = "empty";
+  box.style.gridColumn = "1 / -1";
+  const strong = document.createElement("strong");
+  strong.textContent = titleText;
+  box.append(strong);
+  if (bodyText) {
+    const p = document.createElement("p");
+    p.textContent = bodyText;
+    box.append(p);
+  }
+  if (btnText && btnAction) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = btnText;
+    btn.onclick = btnAction;
+    box.append(btn);
+  }
+  list.appendChild(box);
+}
+
+/* Visor PDF */
+function setMaximizedState(state) {
+  isMaximized = state;
+  $("readerDlg").classList.toggle("maximized", isMaximized);
+  $("maxReader").textContent = isMaximized ? "Restaurar" : "Maximizar";
+}
+
+function openReader(book) {
+  $("readerTitle").textContent = cleanDisplay(book.title);
+  $("readerAuthor").textContent = cleanDisplay(book.author) || "Autor desconocido";
+  $("readerDownload").href = buildBookUrl(book.id, "download");
+  $("readerFrame").src = buildBookUrl(book.id, "read");
+  setMaximizedState(false);
+  $("readerDlg").showModal();
+}
+
+$("maxReader").onclick = () => setMaximizedState(!isMaximized);
+$("closeReader").onclick = () => {
+  $("readerFrame").src = "";
+  setMaximizedState(false);
+  $("readerDlg").close();
+};
+
+/* Orden y Vista */
+$("viewToggle").onclick = () => {
+  isListView = !isListView;
+  $("list").classList.toggle("list-view", isListView);
+  $("viewToggle").textContent = isListView ? "Vista portadas" : "Vista lista";
+};
+
+$("sortSelect").onchange = () => renderBooks();
+
+function sortBooks(books) {
+  const mode = $("sortSelect").value;
+  const copy = [...books];
+  if (mode === "title") {
+    copy.sort((a, b) => cleanDisplay(a.title).localeCompare(cleanDisplay(b.title), "es"));
+  } else if (mode === "author") {
+    copy.sort((a, b) => cleanDisplay(a.author || "zzz").localeCompare(cleanDisplay(b.author || "zzz"), "es"));
+  } else if (mode === "size") {
+    copy.sort((a, b) => b.size - a.size);
+  } else {
+    copy.sort((a, b) => b.added - a.added);
+  }
+  return copy;
+}
+
+function openEditModal(book) {
+  editingBookId = book.id;
+  $("editTitle").value = book.title;
+  $("editAuthor").value = book.author || "";
+  $("editErr").textContent = "";
+  $("editDlg").showModal();
+}
+
+$("editCancel").onclick = () => {
+  editingBookId = null;
+  $("editDlg").close();
+};
+
+$("editSave").onclick = async () => {
+  if (!editingBookId) return;
+  const title = $("editTitle").value.trim();
+  const author = $("editAuthor").value.trim();
+
+  if (!title) {
+    $("editErr").textContent = "Escribe un título válido.";
+    return;
+  }
+
+  $("editSave").disabled = true;
+  try {
+    const res = await fetch(`${API}/api/books/${editingBookId}`, {
+      method: "PATCH",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ title, author })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "No se pudo guardar");
+    $("editDlg").close();
+    editingBookId = null;
+    toast("Libro actualizado");
+    loadBooks();
+  } catch (e) {
+    $("editErr").textContent = e.message;
+  }
+  $("editSave").disabled = false;
+};
+
+function renderBooks() {
+  const q = $("q").value.trim();
+  const books = sortBooks(currentBooks);
+  const s = getSession();
+  const isAdmin = s && s.role === "admin";
+
+  $("count").textContent = q
+    ? `${books.length} ${books.length === 1 ? "resultado" : "resultados"}`
+    : `${books.length} ${books.length === 1 ? "libro disponible" : "libros disponibles"}`;
+
+  if (books.length > 0) {
+    const bytes = books.reduce((acc, item) => acc + (item.size || 0), 0);
+    $("totalSize").textContent = `Total: ${fmt(bytes)}`;
+    $("totalSize").style.display = "inline-block";
+  } else {
+    $("totalSize").style.display = "none";
+  }
+
+  const list = $("list");
+  list.textContent = "";
+
+  if (!books.length) {
+    renderMessage(
+      q ? "No encontramos ese libro" : "La biblioteca está vacía",
+      q
+        ? "Prueba con otra palabra del título o el autor."
+        : isAdmin
+          ? "Pulsa «+ Subir libro» para agregar el primero."
+          : "Aún no hay libros subidos por el administrador."
+    );
+    return;
+  }
+
+  for (const b of books) {
+    const displayTitle = cleanDisplay(b.title);
+    const displayAuthor = cleanDisplay(b.author) || "Autor desconocido";
+    const [bg, fg] = pick(displayTitle);
+
+    const item = document.createElement("article");
+    item.className = "book";
+
+    const cover = document.createElement("div");
+    cover.className = "cover";
+    cover.style.background = bg;
+    cover.style.color = fg;
+    cover.title = `Leer "${displayTitle}"`;
+    cover.onclick = () => openReader(b);
+
+    const top = document.createElement("div");
+    top.className = "cover-top";
+    top.innerHTML = `<span>PDF</span><span>${fmt(b.size)}</span>`;
+
+    const h = document.createElement("h2");
+    h.textContent = displayTitle;
+
+    const by = document.createElement("div");
+    by.className = "by";
+    by.textContent = displayAuthor;
+
+    cover.append(top, h, by);
+
+    const listInfo = document.createElement("div");
+    listInfo.className = "list-info";
+    const infoTitle = document.createElement("strong");
+    infoTitle.textContent = displayTitle;
+    const infoAuthor = document.createElement("span");
+    infoAuthor.textContent = displayAuthor;
+    listInfo.append(infoTitle, infoAuthor);
+
+    const actions = document.createElement("div");
+    actions.className = "card-actions";
+
+    const readBtn = document.createElement("button");
+    readBtn.type = "button";
+    readBtn.className = "quiet";
+    readBtn.textContent = "Leer";
+    readBtn.onclick = () => openReader(b);
+
+    const dl = document.createElement("a");
+    dl.className = "btn";
+    dl.href = buildBookUrl(b.id, "download");
+    dl.textContent = "Descargar";
+    dl.setAttribute("aria-label", `Descargar ${displayTitle}`);
+
+    actions.append(readBtn, dl);
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const size = document.createElement("span");
+    size.textContent = fmt(b.size);
+    meta.append(size);
+
+    if (isAdmin) {
+      const adminLinks = document.createElement("div");
+      adminLinks.className = "admin-links";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "link-btn";
+      editBtn.textContent = "Editar";
+      editBtn.onclick = () => openEditModal(b);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "link-btn del";
+      delBtn.textContent = "Borrar";
+      delBtn.onclick = async () => {
+        if (!confirm(`¿Seguro que deseas eliminar "${displayTitle}"?`)) return;
+        const r = await fetch(`${API}/api/books/${b.id}`, {
+          method: "DELETE",
+          headers: authHeaders()
+        });
+        if (r.ok) {
+          toast("Libro eliminado");
+          loadBooks();
+        } else {
+          toast("No se pudo eliminar el libro");
+        }
+      };
+
+      adminLinks.append(editBtn, delBtn);
+      meta.append(adminLinks);
+    }
+
+    item.append(cover, listInfo, actions, meta);
+    list.appendChild(item);
+  }
+}
+
+async function loadBooks() {
+  const q = $("q").value.trim();
+  try {
+    const res = await fetch(`${API}/api/books?q=${encodeURIComponent(q)}`, {
+      headers: authHeaders()
+    });
+    if (res.status === 401) {
+      setSession(null);
+      enterApp();
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    currentBooks = await res.json();
+    renderBooks();
+  } catch {
+    $("count").textContent = "Sin conexión";
+    renderMessage(
+      "No se pudo conectar con el servidor",
+      "Verifica que «npm start» esté activo en la terminal.",
+      "Reintentar",
+      loadBooks
+    );
+  }
+}
+
+$("q").addEventListener("input", () => {
+  clearTimeout(timer);
+  timer = setTimeout(loadBooks, 250);
+});
+
+/* Subir libro */
+const dlg = $("dlg");
+const file = $("file");
+
+function setFile(f) {
+  if (!f) return;
+  const t = $("dropText");
+  t.textContent = "";
+  const b = document.createElement("b");
+  b.textContent = f.name;
+  t.append(b);
+  if (!$("title").value) {
+    $("title").value = cleanDisplay(f.name.replace(/\.pdf$/i, ""));
+  }
+}
+
+$("openUp").onclick = () => {
+  $("err").textContent = "";
+  dlg.showModal();
+};
+
+$("cancel").onclick = () => dlg.close();
+file.onchange = () => setFile(file.files[0]);
+
+const drop = $("drop");
+["dragenter", "dragover"].forEach((ev) =>
+  drop.addEventListener(ev, (e) => {
+    e.preventDefault();
+    drop.classList.add("over");
+  })
+);
+["dragleave", "drop"].forEach((ev) =>
+  drop.addEventListener(ev, (e) => {
+    e.preventDefault();
+    drop.classList.remove("over");
+  })
+);
+drop.addEventListener("drop", (e) => {
+  const f = e.dataTransfer.files[0];
+  if (f) {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    file.files = dt.files;
+    setFile(f);
+  }
+});
+
+$("up").onclick = async () => {
+  const f = file.files[0];
+  if (!f) {
+    $("err").textContent = "Elige un archivo PDF.";
+    return;
+  }
+
+  const fd = new FormData();
+  fd.append("title", $("title").value);
+  fd.append("author", $("author").value);
+  fd.append("file", f);
+
+  $("up").disabled = true;
+  $("up").textContent = "Subiendo…";
+  $("err").textContent = "";
+
+  try {
+    const r = await fetch(`${API}/api/books`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: fd
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "No se pudo subir el libro");
+
+    dlg.close();
+    toast("Libro subido");
+    file.value = "";
+    $("title").value = "";
+    $("author").value = "";
+    $("dropText").innerHTML = "Arrastra un PDF aquí o <b>elige un archivo</b>";
+    loadBooks();
+  } catch (e) {
+    $("err").textContent = e instanceof TypeError ? "No se pudo conectar con el servidor." : e.message;
+  }
+
+  $("up").disabled = false;
+  $("up").textContent = "Subir libro";
+};
+
+async function init() {
+  try {
+    const cfgRes = await fetch(`${API}/api/config`);
+    if (cfgRes.ok) {
+      const cfg = await cfgRes.json();
+      $("guestPassInput").style.display = cfg.guestRequiresPassword ? "block" : "none";
+    }
+  } catch {}
+
+  if (getSession()) {
+    enterApp();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
