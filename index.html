@@ -39,7 +39,7 @@
     }
   }
 
-  * {
+  *, *::before, *::after {
     box-sizing: border-box;
   }
 
@@ -807,6 +807,7 @@ let currentBooks = [];
 let editingBookId = null;
 let isListView = false;
 let isMaximized = false;
+let currentReaderBlobUrl = null;
 
 function getSession() {
   try {
@@ -962,18 +963,39 @@ function setMaximizedState(state) {
   $("maxReader").textContent = isMaximized ? "Restaurar" : "Maximizar";
 }
 
-function openReader(book) {
+function releaseReaderUrl() {
+  if (currentReaderBlobUrl) {
+    URL.revokeObjectURL(currentReaderBlobUrl);
+    currentReaderBlobUrl = null;
+  }
+}
+
+async function openReader(book) {
+  releaseReaderUrl();
   $("readerTitle").textContent = cleanDisplay(book.title);
   $("readerAuthor").textContent = cleanDisplay(book.author) || "Autor desconocido";
   $("readerDownload").href = buildBookUrl(book.id, "download");
-  $("readerFrame").src = buildBookUrl(book.id, "read");
+  $("readerFrame").src = "";
   setMaximizedState(false);
   $("readerDlg").showModal();
+
+  try {
+    const res = await fetch(`${API}/api/books/${book.id}/read`, {
+      headers: authHeaders()
+    });
+    if (!res.ok) throw new Error("No se pudo abrir el PDF");
+    const blob = await res.blob();
+    currentReaderBlobUrl = URL.createObjectURL(blob);
+    $("readerFrame").src = currentReaderBlobUrl;
+  } catch {
+    toast("No se pudo cargar el PDF en el visor");
+  }
 }
 
 $("maxReader").onclick = () => setMaximizedState(!isMaximized);
 $("closeReader").onclick = () => {
   $("readerFrame").src = "";
+  releaseReaderUrl();
   setMaximizedState(false);
   $("readerDlg").close();
 };
@@ -1191,7 +1213,7 @@ async function loadBooks() {
     $("count").textContent = "Sin conexión";
     renderMessage(
       "No se pudo conectar con el servidor",
-      "Verifica que «npm start» esté activo en la terminal.",
+      "Verifica que el servidor en Render esté activo e intenta de nuevo.",
       "Reintentar",
       loadBooks
     );
