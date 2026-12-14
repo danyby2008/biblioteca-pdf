@@ -64,6 +64,7 @@ function formatBook(row) {
     id: row.id,
     title: row.title,
     author: row.author || "",
+    size: Number(row.size || 0),
     added: row.created_at ? new Date(row.created_at).getTime() : Date.now()
   };
 }
@@ -129,7 +130,7 @@ app.get("/api/books", requireReader, async (req, res) => {
 
   const { data, error } = await supabase
     .from("books")
-    .select("id, title, author, created_at")
+    .select("id, title, author, size, created_at")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -182,7 +183,8 @@ app.post("/api/books", requireAdmin, (req, res) => {
       title: title || "Sin título",
       author,
       file_path: filePath,
-      file_url: publicUrlData?.publicUrl || ""
+      file_url: publicUrlData?.publicUrl || "",
+      size: req.file.size
     });
 
     if (insertError) {
@@ -206,7 +208,7 @@ app.patch("/api/books/:id", requireAdmin, async (req, res) => {
     .from("books")
     .update({ title: newTitle, author: newAuthor })
     .eq("id", req.params.id)
-    .select("id, title, author, created_at")
+    .select("id, title, author, size, created_at")
     .single();
 
   if (error || !data) {
