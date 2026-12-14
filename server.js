@@ -1,34 +1,22 @@
 const express = require("express");
 const multer = require("multer");
-const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { createClient } = require("@supabase/supabase-js");
 
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "lib1234";
 const GUEST_PASSWORD = process.env.GUEST_PASSWORD || "";
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
+const BUCKET_NAME = "pdfs";
 
-const DATA_DIR = path.join(__dirname, "data");
-const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
-const DB_FILE = path.join(DATA_DIR, "books.json");
-
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-function loadBooks() {
-  try {
-    const raw = fs.readFileSync(DB_FILE, "utf8");
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) {
+  console.error("Faltan SUPABASE_URL o SUPABASE_SECRET_KEY en las variables de entorno.");
+  process.exit(1);
 }
 
-function saveBooks(books) {
-  const tmp = `${DB_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(books, null, 2));
-  fs.renameSync(tmp, DB_FILE);
-}
+const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY);
 
 function safeEqual(a = "", b = "") {
   const bufA = Buffer.from(String(a));
@@ -71,11 +59,17 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function formatBook(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author || "",
+    added: row.created_at ? new Date(row.created_at).getTime() : Date.now()
+  };
+}
+
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    filename: (req, file, cb) => cb(null, `${crypto.randomUUID()}.pdf`)
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     const isPdfMime = file.mimetype === "application/pdf";
@@ -130,59 +124,77 @@ app.post("/api/login", (req, res) => {
   return res.status(400).json({ error: "Tipo de acceso inválido." });
 });
 
-app.get("/api/books", requireReader, (req, res) => {
+app.get("/api/books", requireReader, async (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase();
-  const books = loadBooks()
-    .filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q))
-    .sort((a, b) => b.added - a.added)
-    .map(({ file, ...publicData }) => publicData);
+
+  const { data, error } = await supabase
+    .from("books")
+    .select("id, title, author, created_at")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    return res.status(500).json({ error: "No se pudieron cargar los libros." });
+  }
+
+  const books = (data || [])
+    .map(formatBook)
+    .filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q));
+
   res.json(books);
 });
 
 app.post("/api/books", requireAdmin, (req, res) => {
-  upload.single("file")(req, res, (err) => {
+  upload.single("file")(req, res, async (err) => {
     if (err) return res.status(400).json({ error: err.message });
-    if (!req.file) return res.status(400).json({ error: "Selecciona un archivo PDF." });
-
-    const cleanup = () => fs.unlink(req.file.path, () => {});
-    const header = Buffer.alloc(4);
-
-    try {
-      const fd = fs.openSync(req.file.path, "r");
-      fs.readSync(fd, header, 0, 4, 0);
-      fs.closeSync(fd);
-    } catch {
-      cleanup();
-      return res.status(500).json({ error: "No se pudo verificar el archivo." });
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: "Selecciona un archivo PDF." });
     }
 
-    if (header.toString() !== "%PDF") {
-      cleanup();
+    const header = req.file.buffer.subarray(0, 4).toString();
+    if (header !== "%PDF") {
       return res.status(400).json({ error: "El archivo no es un PDF válido." });
     }
 
-    const fallbackTitle = req.file.originalname.replace(/\.pdf$/i, "");
-    const book = {
-      id: path.basename(req.file.filename, ".pdf"),
-      file: path.basename(req.file.filename),
-      title: String(req.body.title || fallbackTitle).trim().slice(0, 200),
-      author: String(req.body.author || "").trim().slice(0, 120),
-      size: req.file.size,
-      added: Date.now()
-    };
+    const id = crypto.randomUUID();
+    const filePath = `${id}.pdf`;
 
-    const books = loadBooks();
-    books.push(book);
-    saveBooks(books);
-    res.status(201).json({ id: book.id });
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, req.file.buffer, {
+        contentType: "application/pdf",
+        upsert: false
+      });
+
+    if (uploadError) {
+      return res.status(500).json({ error: "No se pudo subir el PDF al almacenamiento." });
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from(BUCKET_NAME)
+      .getPublicUrl(filePath);
+
+    const fallbackTitle = req.file.originalname.replace(/\.pdf$/i, "");
+    const title = String(req.body.title || fallbackTitle).trim().slice(0, 200);
+    const author = String(req.body.author || "").trim().slice(0, 120);
+
+    const { error: insertError } = await supabase.from("books").insert({
+      id,
+      title: title || "Sin título",
+      author,
+      file_path: filePath,
+      file_url: publicUrlData?.publicUrl || ""
+    });
+
+    if (insertError) {
+      await supabase.storage.from(BUCKET_NAME).remove([filePath]);
+      return res.status(500).json({ error: "No se pudo guardar el registro del libro." });
+    }
+
+    res.status(201).json({ id });
   });
 });
 
-app.patch("/api/books/:id", requireAdmin, (req, res) => {
-  const books = loadBooks();
-  const idx = books.findIndex((b) => b.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: "Libro no encontrado." });
-
+app.patch("/api/books/:id", requireAdmin, async (req, res) => {
   const newTitle = String(req.body?.title || "").trim().slice(0, 200);
   const newAuthor = String(req.body?.author || "").trim().slice(0, 120);
 
@@ -190,42 +202,93 @@ app.patch("/api/books/:id", requireAdmin, (req, res) => {
     return res.status(400).json({ error: "El título no puede estar vacío." });
   }
 
-  books[idx].title = newTitle;
-  books[idx].author = newAuthor;
-  saveBooks(books);
-  res.json({ ok: true, book: books[idx] });
+  const { data, error } = await supabase
+    .from("books")
+    .update({ title: newTitle, author: newAuthor })
+    .eq("id", req.params.id)
+    .select("id, title, author, created_at")
+    .single();
+
+  if (error || !data) {
+    return res.status(404).json({ error: "Libro no encontrado." });
+  }
+
+  res.json({ ok: true, book: formatBook(data) });
 });
 
-app.get("/api/books/:id/read", requireReader, (req, res) => {
-  const book = loadBooks().find((b) => b.id === req.params.id);
-  if (!book) return res.status(404).json({ error: "Libro no encontrado." });
+app.get("/api/books/:id/read", requireReader, async (req, res) => {
+  const { data: book, error } = await supabase
+    .from("books")
+    .select("id, file_path")
+    .eq("id", req.params.id)
+    .single();
 
-  const filePath = path.join(UPLOAD_DIR, path.basename(book.file));
-  if (!fs.existsSync(filePath)) return res.status(404).json({ error: "Archivo no disponible." });
+  if (error || !book) {
+    return res.status(404).json({ error: "Libro no encontrado." });
+  }
 
+  const { data: fileBlob, error: downloadError } = await supabase.storage
+    .from(BUCKET_NAME)
+    .download(book.file_path);
+
+  if (downloadError || !fileBlob) {
+    return res.status(404).json({ error: "Archivo no disponible." });
+  }
+
+  const buffer = Buffer.from(await fileBlob.arrayBuffer());
   res.type("application/pdf");
   res.set("Content-Disposition", "inline");
-  res.sendFile(filePath);
+  res.send(buffer);
 });
 
-app.get("/api/books/:id/download", requireReader, (req, res) => {
-  const book = loadBooks().find((b) => b.id === req.params.id);
-  if (!book) return res.status(404).json({ error: "Libro no encontrado." });
+app.get("/api/books/:id/download", requireReader, async (req, res) => {
+  const { data: book, error } = await supabase
+    .from("books")
+    .select("id, title, file_path")
+    .eq("id", req.params.id)
+    .single();
 
-  const filePath = path.join(UPLOAD_DIR, path.basename(book.file));
-  if (!fs.existsSync(filePath)) return res.status(404).json({ error: "Archivo no disponible." });
+  if (error || !book) {
+    return res.status(404).json({ error: "Libro no encontrado." });
+  }
 
-  const cleanName = book.title.replace(/[\\/:*?"<>|]/g, "").trim() || "libro";
-  res.download(filePath, `${cleanName}.pdf`);
+  const { data: fileBlob, error: downloadError } = await supabase.storage
+    .from(BUCKET_NAME)
+    .download(book.file_path);
+
+  if (downloadError || !fileBlob) {
+    return res.status(404).json({ error: "Archivo no disponible." });
+  }
+
+  const buffer = Buffer.from(await fileBlob.arrayBuffer());
+  const cleanName = String(book.title || "libro").replace(/[\\/:*?"<>|]/g, "").trim() || "libro";
+  res.type("application/pdf");
+  res.set("Content-Disposition", `attachment; filename="${cleanName}.pdf"`);
+  res.send(buffer);
 });
 
-app.delete("/api/books/:id", requireAdmin, (req, res) => {
-  const books = loadBooks();
-  const book = books.find((b) => b.id === req.params.id);
-  if (!book) return res.status(404).json({ error: "Libro no encontrado." });
+app.delete("/api/books/:id", requireAdmin, async (req, res) => {
+  const { data: book, error } = await supabase
+    .from("books")
+    .select("id, file_path")
+    .eq("id", req.params.id)
+    .single();
 
-  fs.unlink(path.join(UPLOAD_DIR, path.basename(book.file)), () => {});
-  saveBooks(books.filter((b) => b.id !== book.id));
+  if (error || !book) {
+    return res.status(404).json({ error: "Libro no encontrado." });
+  }
+
+  await supabase.storage.from(BUCKET_NAME).remove([book.file_path]);
+
+  const { error: deleteError } = await supabase
+    .from("books")
+    .delete()
+    .eq("id", req.params.id);
+
+  if (deleteError) {
+    return res.status(500).json({ error: "No se pudo eliminar el libro." });
+  }
+
   res.json({ ok: true });
 });
 
