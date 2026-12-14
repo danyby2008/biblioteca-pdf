@@ -128,20 +128,26 @@ app.post("/api/login", (req, res) => {
 app.get("/api/books", requireReader, async (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase();
 
-  const { data, error } = await supabase
-    .from("books")
-    .select("id, title, author, size, created_at")
-    .order("created_at", { ascending: false });
+  try {
+    const { data, error } = await supabase
+      .from("books")
+      .select("id, title, author, size, created_at")
+      .order("created_at", { ascending: false });
 
-  if (error) {
-    return res.status(500).json({ error: "No se pudieron cargar los libros." });
+    if (error) {
+      console.error("Error Supabase en GET /api/books:", error);
+      return res.status(500).json({ error: error.message || "No se pudieron cargar los libros." });
+    }
+
+    const books = (data || [])
+      .map(formatBook)
+      .filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q));
+
+    res.json(books);
+  } catch (err) {
+    console.error("Excepción en GET /api/books:", err);
+    res.status(500).json({ error: "Error interno al consultar la base de datos." });
   }
-
-  const books = (data || [])
-    .map(formatBook)
-    .filter((b) => `${b.title} ${b.author}`.toLowerCase().includes(q));
-
-  res.json(books);
 });
 
 app.post("/api/books", requireAdmin, (req, res) => {
@@ -167,6 +173,7 @@ app.post("/api/books", requireAdmin, (req, res) => {
       });
 
     if (uploadError) {
+      console.error("Error Supabase Storage al subir:", uploadError);
       return res.status(500).json({ error: "No se pudo subir el PDF al almacenamiento." });
     }
 
@@ -188,6 +195,7 @@ app.post("/api/books", requireAdmin, (req, res) => {
     });
 
     if (insertError) {
+      console.error("Error Supabase al insertar libro:", insertError);
       await supabase.storage.from(BUCKET_NAME).remove([filePath]);
       return res.status(500).json({ error: "No se pudo guardar el registro del libro." });
     }
